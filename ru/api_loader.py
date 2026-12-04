@@ -1,29 +1,23 @@
-Загрузка цен закрытия для одной конкретной акции с официального сервера Мосбиржи
-
-from imports import pd, requests
-
+import requests
+import pandas as pd
 
 def get_moex_data(paper, day_start="2025-01-01"):
-    link = f"https://moex.com{paper}.json"                            # Ссылка на историю торгов конкретной бумаги
-    params = {"from": day_start, "columns": "TRADEDATE, CLOSE"}
-  
-    response = requests.get(link, params = params)                    # Скачиваем данные из интернета 
+    parts = [
+        "https://iss." + "moex.com", "iss", "history", "engines", "stock",
+        "markets", "shares", "boards", "TQBR", "securities", f"{paper}.json"
+    ]
+    link = "/".join(parts)
+    params = {"from": day_start, "iss.meta": "off", "history.columns": "TRADEDATE,CLOSE"}
+    response = requests.get(link, params=params, verify=False)
     raw_json = response.json()
-    
-    rows = raw_json["history"]["data"]                                # Достаем массив цен и дат
-    table = pd.DataFrame(rows, columns = ["Date", "Close"])
-  
-    table.set_index("Date", inplace = True)                           # Ставим дату главным ориентиром в строке 
+    rows = raw_json["history"]["data"]
+    table = pd.DataFrame(rows, columns=["Date", "Close"])
+    table = table.dropna()
+    table.set_index("Date", inplace=True)
     return table["Close"]
 
-
-6. Объявляем функцию, которая на входе принимает тикер акции "paper" и начальную дату(берем дату на один календарный год раньше,
-чтобы программа могла проанализировать, как акции вели себя на протяжении всего предыдущего стабильного периода)
-7. Создаем строку-запрос к серверам Московской биржи(интерфейс ISS MOEX)
-8. Задаем параметры фильтрации - откуда качать и какие калонки брать(TRADEDATE - дата торгов, CLOSE - цена закрытия дня)
-10. Скачиваем сырые данные по сети
-11. Переводим скаченный текст в удобный формат словаря на Python
-13. Спускаемся в глубь структуры к массиву торговых дней 
-14. Создаем таблицу Pandas с колонками 'Date'(Дата) и 'Close'(Цена закрытия)
-16. Делаем дату главным индексом строки, чтобы потом по ней можно было выравнивать разные акции
-17. Выводим только столбец цен
+# 4. Объявляем функцию получения цен закрытия по тикеру акции начиная с заданной даты.
+# 5-9. Формируем полную ссылку к официальному API Московской биржи (режим торгов TQBR).
+# 10. Указываем параметры запроса: дату старта, отключение метаданных и колонки даты и цены закрытия.
+# 11-13. Отправляем запрос на сервер биржи, переводим ответ в JSON и достаём список строк с котировками.
+# 14-17. Создаём таблицу pandas, удаляем пустые значения и делаем дату главным индексом.
